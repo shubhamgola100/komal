@@ -172,7 +172,8 @@ function openLetter(){
  $('lTitle').textContent=CONFIG.letterTitle+', '+CONFIG.name;
  $('lBody').innerHTML=CONFIG.letter.map(t=>'<p style="max-width:none;color:var(--ink)">'+t+'</p>').join('');
  const days=Math.max(0,Math.floor((Date.now()-new Date(CONFIG.startDate))/864e5));
- $('count').textContent='♥ '+days.toLocaleString()+' days of loving you ♥';
+ $('count').textContent='♥ '+' 8 Year of loving you ♥';
+
  $('sign').textContent='From, '+CONFIG.from;
  show($('letter'));for(let i=0;i<20;i++)setTimeout(heart,i*100)}
 $('back').onclick=()=>hide($('letter'));
