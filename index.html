@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Night Sky</title>
+<style>
+:root{--bg1:#0b0a1f;--bg2:#2a1245;--ink:#fff4f7;--soft:#d9c3e8;--glow:#ff8fb8;--gold:#ffe29a;--card:rgba(20,12,40,.82);
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root{--bg1:#0b0a1f;--bg2:#2a1245}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 120%,var(--bg2),var(--bg1) 70%);color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .8s;z-index:2}
+.hidden{opacity:0;pointer-events:none}
+h1{font-weight:normal;font-size:clamp(1.8rem,7vw,3rem);margin:.4em 0;letter-spacing:.02em}
+p{color:var(--soft);line-height:1.6;margin:.4em 0;max-width:30em}
+.orb{width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff,var(--glow) 45%,#a23e8a);box-shadow:0 0 40px var(--glow),0 0 90px rgba(255,143,184,.5);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.1);box-shadow:0 0 60px var(--glow),0 0 130px rgba(255,143,184,.6)}}
+.sub{font-size:.9rem;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);margin-top:22px}
+.dots{display:flex;gap:14px;margin:18px 0}
+.dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--glow)}
+.dots i.on{background:var(--glow);box-shadow:0 0 12px var(--glow)}
+.pad{display:grid;grid-template-columns:repeat(3,68px);gap:12px;margin-top:6px}
+.pad button{height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;font-size:1.3rem;cursor:pointer}
+.pad button:active{background:var(--glow);color:#2a0f2e}
+.err{color:#ff9aa9;min-height:1.4em;font-size:.9rem}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;z-index:3;color:var(--soft);font-size:.9rem;letter-spacing:.12em;pointer-events:none}
+.star{position:fixed;z-index:3;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;cursor:pointer;font-size:30px;color:var(--gold);text-shadow:0 0 14px var(--gold),0 0 30px var(--gold);animation:tw 2.2s ease-in-out infinite;padding:0}
+.star.done{color:var(--glow);text-shadow:0 0 10px var(--glow);animation:none;opacity:.8}
+.star.final{font-size:46px;color:#fff;text-shadow:0 0 20px var(--glow),0 0 50px var(--glow)}
+@keyframes tw{50%{transform:scale(1.25);opacity:.6}}
+#card{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);transform:translate(-50%,30px);width:min(92vw,420px);background:var(--card);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:22px;z-index:5;opacity:0;pointer-events:none;transition:.5s;backdrop-filter:blur(8px);text-align:center}
+#card.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#card h2{margin:0 0 8px;font-weight:normal;color:var(--gold);font-size:1.1rem;letter-spacing:.1em}
+#card p{margin:0 auto 14px;color:var(--ink)}
+.btn{background:var(--glow);color:#2a0f2e;border:0;border-radius:999px;padding:10px 26px;font:inherit;cursor:pointer}
+#letter{background:rgba(8,5,20,.88);overflow:auto;justify-content:flex-start;padding-top:max(60px,env(safe-area-inset-top))}
+#letter .paper{max-width:30em;text-align:left;font-size:1.1rem;line-height:1.8;color:var(--ink)}
+#letter .count{color:var(--gold);text-align:center;margin:18px 0}
+.heart{position:fixed;bottom:-30px;z-index:1;color:var(--glow);opacity:.7;animation:rise linear forwards;pointer-events:none}
+@keyframes rise{to{transform:translateY(-110vh);opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="screen" id="intro">
+  <button class="orb" id="openBtn" aria-label="Open"></button>
+  <h1>A wish, just for you</h1>
+  <p class="sub">Tap the light to begin</p>
+</div>
+
+<div class="screen hidden" id="lock">
+  <h1>Only you know this</h1>
+  <p id="hint"></p>
+  <div class="dots" id="dots"></div>
+  <div class="err" id="err"></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<div id="hud" class="hidden"></div>
+
+<div id="card"><h2 id="cT"></h2><p id="cP"></p><button class="btn" id="cB">Close</button></div>
+
+<div class="screen hidden" id="letter">
+  <div class="paper">
+    <h1 id="lTitle" style="text-align:center"></h1>
+    <div id="lBody"></div>
+    <div class="count" id="count"></div>
+    <p style="text-align:center;color:var(--glow)" id="sign"></p>
+    <div style="text-align:center;margin-top:20px"><button class="btn" id="back">Back to our sky</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== EDIT THESE ===== */
+const CONFIG = {
+  name: "My Love",
+  from: "Your forever",
+  passkey: "1402",                       // 4 digits: your special date, e.g. DDMM
+  hint: "The day we became us (DDMM)",
+  startDate: "2024-02-14",               // the day your story began
+  stars: [
+    ["The first time", "I didn’t know it then, but the moment I met you, my whole sky changed."],
+    ["Your smile", "In your smile, I found my peace. It’s my favourite place to rest."],
+    ["Even far away", "Distance is just a number. You’re still the closest person to my heart."],
+    ["My promise", "I will choose you on the easy days and the hard ones, always."],
+    ["What I miss", "I miss your voice, your laugh, and the way you make ordinary moments feel magical."],
+    ["Our future", "Someday there will be no more goodbyes, only you and me and a lifetime of us."]
+  ],
+  letterTitle: "To the love of my life",
+  letter: [
+    "If I could, I would pull down every star and place them in your hands.",
+    "Since I can’t, I made you a sky of your own, where every light is a reason I love you.",
+    "Thank you for being patient, for being kind, and for being you. You are my home, my peace, and my favourite person in the whole world.",
+    "I will always love you."
+  ]
+};
+/* ====================== */
+
+const $=id=>document.getElementById(id);
+const show=el=>el.classList.remove('hidden'),hide=el=>el.classList.add('hidden');
+
+/* Sky canvas */
+const cv=$('sky'),cx=cv.getContext('2d');let W,H,bg=[],shoot=null;
+function size(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;
+ bg=Array.from({length:140},()=>({x:Math.random()*W,y:Math.random()*H,r:(Math.random()*1.4+.3)*devicePixelRatio,p:Math.random()*6.28,s:.5+Math.random()*1.5}))}
+addEventListener('resize',size);size();
+function draw(t){cx.clearRect(0,0,W,H);
+ for(const s of bg){cx.globalAlpha=.4+.6*Math.abs(Math.sin(t/1000*s.s+s.p));cx.fillStyle='#fff';cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.28);cx.fill()}
+ if(!shoot&&Math.random()<.004)shoot={x:Math.random()*W*.8,y:Math.random()*H*.4,l:0};
+ if(shoot){shoot.x+=14*devicePixelRatio;shoot.y+=7*devicePixelRatio;shoot.l++;
+  const g=cx.createLinearGradient(shoot.x,shoot.y,shoot.x-120*devicePixelRatio,shoot.y-60*devicePixelRatio);
+  g.addColorStop(0,'#fff');g.addColorStop(1,'transparent');cx.globalAlpha=1;cx.strokeStyle=g;cx.lineWidth=2*devicePixelRatio;
+  cx.beginPath();cx.moveTo(shoot.x,shoot.y);cx.lineTo(shoot.x-120*devicePixelRatio,shoot.y-60*devicePixelRatio);cx.stroke();
+  if(shoot.l>70)shoot=null}
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+
+/* Floating hearts */
+function heart(){const h=document.createElement('div');h.className='heart';h.textContent='♥';
+ h.style.left=Math.random()*100+'vw';h.style.fontSize=(12+Math.random()*18)+'px';h.style.animationDuration=(5+Math.random()*5)+'s';
+ document.body.appendChild(h);setTimeout(()=>h.remove(),10000)}
+setInterval(heart,1400);
+
+/* Intro -> lock */
+$('openBtn').onclick=()=>{hide($('intro'));show($('lock'))};
+$('hint').textContent=CONFIG.hint;
+
+/* Keypad */
+let entry='';
+const dots=$('dots');
+for(let i=0;i<CONFIG.passkey.length;i++)dots.appendChild(document.createElement('i'));
+function render(){[...dots.children].forEach((d,i)=>d.classList.toggle('on',i<entry.length))}
+['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(k=>{
+ const b=document.createElement('button');b.textContent=k;
+ b.onclick=()=>{
+  if(k==='C')entry='';else if(k==='⌫')entry=entry.slice(0,-1);else if(entry.length<CONFIG.passkey.length)entry+=k;
+  $('err').textContent='';render();
+  if(entry.length===CONFIG.passkey.length){
+   if(entry===CONFIG.passkey){setTimeout(()=>{hide($('lock'));startSky()},300)}
+   else{$('err').textContent='Not quite, my love. Try again.';dots.classList.add('shake');
+    setTimeout(()=>{dots.classList.remove('shake');entry='';render()},450)}}};
+ $('pad').appendChild(b)});
+
+/* Sky of stars */
+let found=0,stage=[];
+const spots=[[18,22],[72,16],[35,45],[80,48],[20,70],[62,76]];
+function startSky(){
+ show($('hud'));updateHud();
+ CONFIG.stars.forEach((s,i)=>{
+  const b=document.createElement('button');b.className='star';b.textContent='★';
+  b.style.left=spots[i][0]+'vw';b.style.top=spots[i][1]+'vh';b.style.animationDelay=(i*.3)+'s';
+  b.setAttribute('aria-label','Star '+(i+1));
+  b.onclick=()=>{openCard(s[0],s[1],()=>{if(!b.classList.contains('done')){b.classList.add('done');found++;updateHud();if(found===CONFIG.stars.length)finalStar()}})};
+  document.body.appendChild(b);stage.push(b)})}
+function updateHud(){$('hud').textContent=found<CONFIG.stars.length?('Stars found: '+found+' / '+CONFIG.stars.length+' · tap the glowing lights'):'Every star found ♥'}
+function openCard(t,p,done){$('cT').textContent=t;$('cP').textContent=p;$('card').classList.add('show');
+ $('cB').onclick=()=>{$('card').classList.remove('show');done&&done()}}
+function finalStar(){
+ const b=document.createElement('button');b.className='star final';b.textContent='♥';
+ b.style.left='50%';b.style.top='38vh';b.setAttribute('aria-label','Final star');
+ b.onclick=openLetter;document.body.appendChild(b);
+ for(let i=0;i<12;i++)setTimeout(heart,i*120)}
+
+/* Letter */
+function openLetter(){
+ $('lTitle').textContent=CONFIG.letterTitle+', '+CONFIG.name;
+ $('lBody').innerHTML=CONFIG.letter.map(t=>'<p style="max-width:none;color:var(--ink)">'+t+'</p>').join('');
+ const days=Math.max(0,Math.floor((Date.now()-new Date(CONFIG.startDate))/864e5));
+ $('count').textContent='♥ '+days.toLocaleString()+' days of loving you ♥';
+ $('sign').textContent='From, '+CONFIG.from;
+ show($('letter'));for(let i=0;i<20;i++)setTimeout(heart,i*100)}
+$('back').onclick=()=>hide($('letter'));
+</script>
+</body>
+</html>
